@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diff Editor</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://cdnjs.cloudflare.com;">
+<style>
+    :root {
+        --bg: #1e1e1e;
+        --header-bg: #252526;
+        --panel-bg: #1e1e1e;
+        --text: #d4d4d4;
+        --muted: #9a9a9a;
+        --border: #3e3e42;
+        --button-bg: #333;
+        --button-hover: #444;
+        --button-text: #d4d4d4;
+        --button-active: #0e639c;
+        --button-active-hover: #1177bb;
+        --danger-bg: #522630;
+        --danger-hover: #603542;
+        --green-bg: #24443a;
+        --green-hover: #2d584a;
+        --purple-bg: #263f4a;
+        --purple-hover: #315260;
+        --shadow: rgba(0, 0, 0, 0.45);
+    }
+
+    body.light {
+        --bg: #f3f3f3;
+        --header-bg: #ffffff;
+        --panel-bg: #ffffff;
+        --text: #222;
+        --muted: #666;
+        --border: #d0d0d0;
+        --button-bg: #f7f7f7;
+        --button-hover: #d8d8d8;
+        --button-text: #222;
+        --button-active: #007acc;
+        --button-active-hover: #006bb3;
+        --danger-bg: #ffe1e8;
+        --danger-hover: #ffd0dc;
+        --green-bg: #dff6ea;
+        --green-hover: #cdefdd;
+        --purple-bg: #dff5f8;
+        --purple-hover: #ccecf2;
+        --shadow: rgba(0, 0, 0, 0.15);
+    }
+
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Consolas, "Malgun Gothic", monospace;
+    }
+
+    #app {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+    }
+
+    #header {
+        min-height: 48px;
+        height: auto;
+        flex: 0 0 auto;
+        background: var(--header-bg);
+        color: var(--text);
+        display: flex;
+        align-items: flex-start;
+        padding: 8px 12px;
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--border);
+        box-shadow: 0 2px 8px var(--shadow);
+        gap: 8px;
+        z-index: 10;
+        white-space: normal;
+    }
+
+    .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        overflow-x: hidden;
+        overflow-y: auto;
+        width: 100%;
+        height: auto;
+        max-height: 160px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        padding-right: 4px;
+        box-sizing: border-box;
+    }
+
+    .toolbar::-webkit-scrollbar {
+        width: 4px;
+        height: 4px;
+    }
+
+    .toolbar::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 999px;
+    }
+
+    button, select {
+        border: 1px solid var(--border);
+        background: var(--button-bg);
+        color: var(--button-text);
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 12px;
+        transition: background 0.12s ease, transform 0.05s ease, border-color 0.12s ease;
+        min-width: fit-content;
+        flex: 0 0 auto;
+    }
+
+    #languageSelect {
+        width: 60px;
+        min-width: 0;
+    }
+
+    button:hover {
+        background: var(--button-hover);
+    }
+
+    button:active {
+        transform: translateY(1px);
+    }
+
+    button.primary {
+        background: var(--button-active);
+        color: #fff;
+        border-color: var(--button-active);
+    }
+
+    button.primary:hover {
+        background: var(--button-active-hover);
+        border-color: var(--button-active-hover);
+    }
+
+    button.danger {
+        background: var(--danger-bg);
+        color: var(--text);
+        border-color: rgba(255, 160, 180, 0.25);
+    }
+
+    button.danger:hover {
+        background: var(--danger-hover);
+        border-color: rgba(255, 170, 190, 0.38);
+    }
+
+    button.green {
+        background: var(--green-bg);
+        color: var(--text);
+        border-color: rgba(130, 220, 180, 0.25);
+    }
+
+    button.green:hover {
+        background: var(--green-hover);
+        border-color: rgba(150, 230, 195, 0.38);
+    }
+
+    button.purple {
+        background: var(--purple-bg);
+        color: var(--text);
+        border-color: rgba(135, 215, 225, 0.25);
+    }
+
+    button.purple:hover {
+        background: var(--purple-hover);
+        border-color: rgba(150, 225, 235, 0.38);
+    }
+
+    body.light button.danger {
+        color: #5d2533;
+        border-color: #f5c4d0;
+    }
+
+    body.light button.green {
+        color: #244b38;
+        border-color: #bfe8cf;
+    }
+
+    body.light button.purple {
+        color: #28515a;
+        border-color: #bfe5eb;
+    }
+
+    .separator {
+        width: 1px;
+        height: 24px;
+        background: var(--border);
+        margin: 0 2px;
+        flex: 0 0 1px;
+    }
+
+    #status {
+        color: var(--muted);
+        font-size: 12px;
+        height: 30px;
+        line-height: 30px;
+        padding: 0 4px;
+        min-width: fit-content;
+        flex: 0 0 auto;
+    }
+
+    #container {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        position: relative;
+    }
+
+    #container.drag-over {
+        outline: 3px dashed var(--button-active);
+        outline-offset: -8px;
+    }
+
+    #emptyHint {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        color: var(--muted);
+        opacity: 0.90;
+        font-size: 12px;
+        line-height: 1.7;
+        text-align: center;
+        pointer-events: none;
+        z-index: 20;
+        user-select: none;
+        padding: 14px 18px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--panel-bg);
+        width: 90%;
+    }
+
+    body.light #emptyHint {
+        background: var(--panel-bg);
+    }
+
+    #emptyHint.hide {
+        display: none;
+    }
+
+    #toast {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        background: rgba(20, 20, 20, 0.92);
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        opacity: 0;
+        transform: translateY(10px);
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        z-index: 99999;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    }
+
+    #toast.show {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    #mobileModal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%; height: 100dvh;
+        background: var(--bg);
+        z-index: 9999;
+        flex-direction: column;
+    }
+
+    #mobileModal.show {
+        display: flex;
+    }
+
+    #mobileHeader {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px;
+        background: var(--header-bg);
+        border-bottom: 1px solid var(--border);
+    }
+
+    #mobileTextarea {
+        flex: 1;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        background: var(--bg);
+        color: var(--text);
+        border: none;
+        resize: none;
+        font-size: 14px;
+        font-family: inherit;
+        outline: none;
+    }
+
+    #mobileReplaceBar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+        background: var(--header-bg);
+        border-bottom: 1px solid var(--border);
+        box-sizing: border-box;
+    }
+
+    #mobileReplaceBar input[type="text"] {
+        flex: 1 1 120px;
+        min-width: 0;
+        height: 30px;
+        padding: 0 8px;
+        box-sizing: border-box;
+        background: var(--panel-bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 12px;
+        outline: none;
+    }
+
+    #mobileReplaceBar input[type="text"]::placeholder {
+        color: var(--muted);
+    }
+
+    .mobile-check {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .modal-title {
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+        #header {
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px;
+        }
+
+        button {
+            height: 32px;
+            font-size: 12px;
+            padding: 0 9px;
+        }
+
+        #status {
+            height: 24px;
+            line-height: 24px;
+        }
+
+        #emptyHint {
+            top: 150px;
+            transform: translateX(-50%);
+        }
+    }
+</style>
+</head>
+
+<body>
+<div id="app">
+    <div id="header">
+        <div class="toolbar">
+            <button id="themeBtn">🌙</button>
+
+            <div class="separator"></div>
+
+            <button id="copyLeftBtn" class="green" title="왼쪽 복사" style="padding: 0 8px; display: flex; align-items: center;">
+                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+            <button id="mobileLeftBtn" class="purple">뷰어</button>
+            <button id="openLeftFileBtn" class="green">📂</button><input id="leftFileInput" type="file" style="display:none;">
+
+            <div class="separator"></div>
+
+            <select id="languageSelect">
+                <option value="text/plain">Plain</option>
+                <option value="markdown">Markdown</option>
+                <option value="json">JSON</option>
+                <option value="javascript">Javascript</option>
+                <option value="html">HTML</option>
+                <option value="css">CSS</option>
+                <option value="python">Python</option>
+                <option value="xml">XML/SVG</option>
+            </select>
+
+            <button id="wordWrapBtn">줄바꿈 ON</button>
+            <button id="prevDiffBtn" title="이전 차이점">↑</button>
+            <button id="nextDiffBtn" title="다음 차이점">↓</button>
+            <button id="swapBtn" class="primary">↔ 교체</button>
+            <button id="clearAllBtn" class="danger">비우기</button>
+
+            <div class="separator"></div>
+
+            <button id="saveBtn">백업</button>
+
+            <button id="restoreBtn" title="마지막 백업 복원" style="display: inline-flex; align-items: center; gap: 4px;"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>복원</button>
+
+            <button id="downloadBothBtn" title="양쪽 내용을 txt 파일로 다운로드" style="display: inline-flex; align-items: center; gap: 4px;"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>TXT</button>
+
+            <button id="reloadBtn" style="display:none;">🔄다시 시도</button>
+
+            <span id="status"></span>
+
+            <button id="openRightFileBtn" class="green" style="margin-left: auto;">📂</button><input id="rightFileInput" type="file" style="display:none;">
+            <button id="mobileRightBtn" class="purple">뷰어</button>
+            <button id="copyRightBtn" class="green" title="오른쪽 복사" style="padding: 0 8px; display: flex; align-items: center;">
+                <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <div id="container">
+        <div id="emptyHint">
+            • 🌙: 테마 전환<br>
+            • 뷰어: 모바일에서 텍스트 선택/일부 복사/붙여넣기용<br>
+            • 📂: 텍스트 파일 열기 (드래그앤드롭으로 2개 열 경우 양쪽 채워짐)<br>
+            • 탭 이동/종료 시 브라우저에 자동 백업 (※ 시크릿모드에서는 임시 백업)<br>
+            • 비우기 시 백업도 함께 비워짐<br>
+            • 매우 큰 텍스트는 렉이 발생하거나 백업에 실패할 수 있습니다<br>
+        </div>
+    </div>
+</div>
+
+<div id="mobileModal">
+    <div id="mobileHeader">
+        <span class="modal-title" id="mobileModalTitle">텍스트 뷰어</span>
+        <div>
+            <button id="mobileCancelBtn">취소</button>
+            <button id="mobileApplyBtn" class="primary">에디터에 적용</button>
+        </div>
+    </div>
+
+    <div id="mobileReplaceBar">
+        <input id="mobileFindInput" type="text" placeholder="찾을 텍스트">
+        <input id="mobileReplaceInput" type="text" placeholder="바꿀 텍스트">
+        <label class="mobile-check">
+            <input id="mobileCaseCheck" type="checkbox">
+            대소문자
+        </label>
+        <button id="mobileCountBtn">개수</button>
+        <button id="mobileReplaceAllBtn" class="green">전체 변경</button>
+    </div>
+
+    <textarea id="mobileTextarea" placeholder="여기서는 모바일 기본 기능(텍스트 선택, 붙여넣기, 일부분만 복사)이 정상 작동합니다.
+
+찾기/바꾸기 기능은 모바일용입니다.
+PC에서는 에디터에서 Ctrl+H 또는 Cmd+H로 일괄 변경할 수 있습니다."></textarea>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js" integrity="sha512-ZG31AN9z/CQD1YDDAK4RUAvogwbJHv6bHrumrnMLzdCrVu4HeAqrUX7Jsal/cbUwXGfaMUNmQU04tQ8XXl5Znw==" crossorigin="anonymous"></script>
+
+<script>
+    const STORAGE_KEY = "diff_editor_backup_v1";
+    const THEME_KEY = "diff_editor_theme_v1";
+    const WORD_WRAP_KEY = "diff_editor_word_wrap_v1";
+    const LANG_KEY = "diff_editor_lang_v1";
+    let diffEditor;
+    let originalModel;
+    let modifiedModel;
+    let toastTimer = null;
+    let activeModalSide = null;
+    let modalInitialText = "";
+    let lastSaveAt = 0;
+    let currentWordWrap = "on";
+    let leftFileName = "left.txt";
+    let rightFileName = "right.txt";
+
+    let diffRefreshTimer = null;
+
+    function refreshDiffLayout() {
+        if (!diffEditor) return;
+        clearTimeout(diffRefreshTimer);
+        diffRefreshTimer = setTimeout(() => {
+            try {
+                diffEditor.layout();
+            } catch (e) {
+                console.warn("diff layout 실패:", e);
+            }
+        }, 200);
+    }
+
+    function storageGet(key) {
+        try {
+            return localStorage.getItem(key);
+        } catch (e) {
+            console.warn("localStorage 읽기 실패:", e);
+            return null;
+        }
+    }
+
+    function storageSet(key, value) {
+        try {
+            localStorage.setItem(key, value);
+            return true;
+        } catch (e) {
+            console.warn("localStorage 백업 실패:", e);
+            return false;
+        }
+    }
+
+/* let autoSaveTimer = null;
+
+function scheduleAutoSave() {
+    updateEmptyHint();
+
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+        saveBackup(true);
+    }, 3000);
+} */
+
+    let currentTheme = storageGet(THEME_KEY) || "dark";
+    currentWordWrap = storageGet(WORD_WRAP_KEY) || "on";
+
+    function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.classList.add("show");
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toast.classList.remove("show");
+        }, 1600);
+    }
+
+    function setStatus(message) {
+        document.getElementById("status").textContent = message;
+    }
+
+    function updateEmptyHint() {
+        const hint = document.getElementById("emptyHint");
+        if (!hint || !originalModel || !modifiedModel) return;
+
+        const isEmpty =
+            originalModel.getValue() === "" &&
+            modifiedModel.getValue() === "";
+
+        hint.classList.toggle("hide", !isEmpty);
+    }
+
+    function getBackupData() {
+        try {
+            const raw = storageGet(STORAGE_KEY);
+            if (!raw) return null;
+            return JSON.parse(raw);
+        } catch (e) {
+            console.warn("백업 읽기 실패:", e);
+            return null;
+        }
+    }
+
+    function saveBackup(silent = false) {
+        if (!originalModel || !modifiedModel) return;
+
+        const data = {
+            original: originalModel.getValue(),
+            modified: modifiedModel.getValue(),
+            savedAt: new Date().toISOString()
+        };
+
+        const ok = storageSet(STORAGE_KEY, JSON.stringify(data));
+
+        if (ok) {
+            const time = new Date().toLocaleTimeString();
+            setStatus("백업됨 " + time);
+            if (!silent) showToast("백업 완료");
+        } else {
+            setStatus("백업 실패");
+            if (!silent) {
+                showToast("저장 공간 부족 또는 브라우저 제한으로 백업 실패");
+            }
+        }
+    }
+
+    function safeSave(force = false) {
+        const now = Date.now();
+
+        // 종료/탭 이동 시 중복 호출 방지
+        if (!force && now - lastSaveAt < 300) return;
+
+        lastSaveAt = now;
+
+        try {
+            saveBackup(true);
+        } catch (e) {
+        console.warn("safeSave 실패:", e);
+        }
+    }
+    // 오토세이브는 켜두면 백업 불러오기 버튼이 의미 없어져서 꺼둠
+    function scheduleAutoSave() {
+        updateEmptyHint();
+    }
+
+    function restoreBackup() {
+        if (!originalModel || !modifiedModel) {
+            showToast("에디터 로딩 중입니다.");
+            return;
+        }
+
+        const data = getBackupData();
+
+        if (!data) {
+            showToast("불러올 데이터가 없습니다.");
+            return;
+        }
+
+        if (
+            data.original === originalModel.getValue() &&
+            data.modified === modifiedModel.getValue()
+        ) {
+            showToast("이미 최신 백업 상태입니다.");
+            return;
+        }
+
+        const ok = confirm("마지막 백업을 불러오시겠습니까? 내용이 덮어씌워집니다.");
+        if (!ok) return;
+
+        originalModel.setValue(data.original || "");
+        modifiedModel.setValue(data.modified || "");
+        updateEmptyHint();
+        setTimeout(refreshDiffLayout, 0);
+        setTimeout(() => {
+            const savedDate = data.savedAt ? new Date(data.savedAt).toLocaleString() : "알 수 없음";
+            setStatus("백업 불러옴: " + savedDate);
+        }, 0);
+
+        showToast("불러오기 완료");
+    }
+
+    function applyTheme(theme) {
+        currentTheme = theme;
+        storageSet(THEME_KEY, theme);
+
+        if (window.monaco) {
+            registerCustomThemes();
+        }
+
+        const themeBtn = document.getElementById("themeBtn");
+
+        if (theme === "light") {
+            document.body.classList.add("light");
+            if (window.monaco) monaco.editor.setTheme("custom-light");
+            if (themeBtn) themeBtn.textContent = "☀️";
+        } else {
+            document.body.classList.remove("light");
+            if (window.monaco) monaco.editor.setTheme("custom-dark");
+            if (themeBtn) themeBtn.textContent = "🌙";
+        }
+    }
+
+function registerCustomThemes() {
+    if (!window.monaco) return;
+
+    monaco.editor.defineTheme("custom-dark", {
+        base: "vs-dark",
+        inherit: true,
+        rules: [],
+        colors: {
+            // 왼쪽: 삭제/변경된 줄 배경
+            "diffEditor.removedLineBackground": "#6b223c88",
+
+            // 왼쪽: 실제 다른 글자 부분 배경
+            "diffEditor.removedTextBackground": "#ff56823d",
+
+            // 오른쪽: 추가/변경된 줄 배경
+            "diffEditor.insertedLineBackground": "#2f5a3a99",
+
+            // 오른쪽: 실제 다른 글자 부분 배경
+            "diffEditor.insertedTextBackground": "#94ffb336",
+        }
+    });
+
+    monaco.editor.defineTheme("custom-light", {
+        base: "vs",
+        inherit: true,
+        rules: [],
+        colors: {
+            // 왼쪽: 삭제/변경된 줄 배경
+            "diffEditor.removedLineBackground": "#ff93b340",
+
+            // 왼쪽: 실제 다른 글자 부분 배경
+            "diffEditor.removedTextBackground": "#ff538849",
+
+            // 오른쪽: 추가/변경된 줄 배경
+            "diffEditor.insertedLineBackground": "#abdbb740",
+
+            // 오른쪽: 실제 다른 글자 부분 배경
+            "diffEditor.insertedTextBackground": "#3dd76c51",
+        }
+    });
+}
+
+    function toggleTheme() {
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+    }
+
+    function applyWordWrap(wordWrap) {
+        currentWordWrap = wordWrap === "off" ? "off" : "on";
+        storageSet(WORD_WRAP_KEY, currentWordWrap);
+
+        if (diffEditor) {
+            diffEditor.updateOptions({
+                wordWrap: currentWordWrap
+            });
+
+            setTimeout(() => {
+                diffEditor.layout();
+                diffEditor.getOriginalEditor().setScrollPosition({ scrollLeft: 0 });
+                diffEditor.getModifiedEditor().setScrollPosition({ scrollLeft: 0 });
+            }, 50);
+        }
+
+        const wordWrapBtn = document.getElementById("wordWrapBtn");
+
+        if (wordWrapBtn) {
+            wordWrapBtn.textContent = currentWordWrap === "on" ? "줄바꿈 ON" : "줄바꿈 OFF";
+        }
+    }
+
+    function toggleWordWrap() {
+        applyWordWrap(currentWordWrap === "on" ? "off" : "on");
+    }
+
+    function closeMobileModal() {
+        document.getElementById("mobileModal").classList.remove("show");
+        activeModalSide = null;
+        modalInitialText = "";
+    }
+
+    function openMobileModal(side) {
+        if (!originalModel || !modifiedModel) {
+            showToast("에디터 로딩 중입니다.");
+            return;
+        }
+
+        activeModalSide = side;
+
+        const modal = document.getElementById("mobileModal");
+        const textarea = document.getElementById("mobileTextarea");
+        const title = document.getElementById("mobileModalTitle");
+
+        if (side === "left") {
+            title.textContent = "📱 왼쪽 텍스트 뷰어";
+            textarea.value = originalModel.getValue();
+        } else {
+            title.textContent = "📱 오른쪽 텍스트 뷰어";
+            textarea.value = modifiedModel.getValue();
+        }
+
+        // 모달을 열었을 당시의 값을 저장. 취소할 때 현재 에디터 값이 아니라 이 값과 비교해야 안전
+        modalInitialText = textarea.value;
+
+        document.getElementById("mobileFindInput").value = "";
+        document.getElementById("mobileReplaceInput").value = "";
+
+        modal.classList.add("show");
+
+        setTimeout(() => {
+            textarea.focus();
+        }, 100);
+    }
+
+    document.getElementById("mobileCancelBtn").addEventListener("click", () => {
+        const textarea = document.getElementById("mobileTextarea");
+
+        const changed = textarea.value !== modalInitialText;
+
+        if (changed && !confirm("변경사항을 버리고 닫을까요?")) {
+            return;
+        }
+
+        closeMobileModal();
+    });
+
+    document.getElementById("mobileApplyBtn").addEventListener("click", () => {
+        if (!originalModel || !modifiedModel) {
+            showToast("에디터 로딩 중입니다.");
+            return;
+        }
+
+        const textarea = document.getElementById("mobileTextarea");
+
+        if (activeModalSide === "left") {
+            originalModel.setValue(textarea.value);
+        } else if (activeModalSide === "right") {
+            modifiedModel.setValue(textarea.value);
+        }
+
+        closeMobileModal();
+        showToast("수정 사항 적용 완료");
+    });
+
+    async function copyText(text, message = "복사 완료") {
+        if (!text) {
+            showToast("복사할 내용이 없습니다.");
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast(message);
+        } catch (e) {
+            let temp;
+
+            try {
+                temp = document.createElement("textarea");
+                temp.id = "temp-copy-area";
+                temp.value = text;
+
+                // iOS Safari
+                temp.style.position = "fixed";
+                temp.style.top = "10px";
+                temp.style.left = "10px";
+                temp.style.width = "100px";
+                temp.style.height = "40px";
+                temp.style.opacity = "0.01";
+                temp.style.zIndex = "99999";
+                temp.style.fontSize = "16px";
+                temp.style.border = "none";
+                temp.style.padding = "0";
+                temp.style.margin = "0";
+
+                document.body.appendChild(temp);
+
+                temp.focus();
+                temp.select();
+
+                try {
+                    temp.setSelectionRange(0, temp.value.length);
+                } catch (err) {}
+
+                const ok = document.execCommand("copy");
+
+                if (ok) {
+                    showToast(message);
+                } else {
+                    throw new Error("execCommand copy failed");
+                }
+            } catch (err) {
+                console.warn("복사 fallback 실패:", err);
+                showToast("복사 실패. 뷰어에서 텍스트를 선택해서 복사하세요.");
+            } finally {
+                if (temp && temp.parentNode) {
+                    temp.parentNode.removeChild(temp);
+                }
+            }
+        }
+    }
+
+function readFileAsTextWithEncoding(file, encoding) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            resolve(String(reader.result || ""));
+        };
+
+        reader.onerror = () => {
+            reject(reader.error);
+        };
+
+        reader.readAsText(file, encoding);
+    });
+}
+
+function readFileAsText(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            resolve(String(reader.result || ""));
+        };
+
+        reader.onerror = () => {
+            reject(reader.error);
+        };
+
+        // 기본적으로 UTF-8 텍스트 파일 기준. 한국 윈도우 txt, ANSI /EUC-KR / CP949 등은 깨질 가능성이 있지만
+        reader.readAsText(file);
+    });
+}
+
+function getSafeFileName(name, fallback) {
+    if (!name) return fallback;
+
+    return name
+        .replace(/[\\/:*?"<>|]/g, "_")
+        .trim() || fallback;
+}
+
+async function loadFileToSide(file, side, options = {}) {
+    if (!originalModel || !modifiedModel) {
+        showToast("에디터 로딩 중입니다.");
+        clearFileInput(side);
+        return false;
+    }
+
+    if (!file) {
+        showToast("파일이 없습니다.");
+        clearFileInput(side);
+        return false;
+    }
+
+    // 기존에 작성된 내용이 있는지 확인
+    const targetModel = side === "left" ? originalModel : modifiedModel;
+    const currentText = targetModel.getValue();
+
+    // 빈 칸이 아닐 때만 덮어쓰기 경고창 띄우기. 단, 파일 2개 드롭처럼 바깥에서 이미 확인한 경우에는 생략
+    if (!options.skipOverwriteConfirm && currentText !== "") {
+        const sideName = side === "left" ? "왼쪽" : "오른쪽";
+        const okOverwrite = confirm(sideName + "의 현재 내용이 덮어씌워집니다. 그래도 열까요?");
+
+        if (!okOverwrite) {
+            clearFileInput(side);
+            return false;
+        }
+    }
+
+    if (!options.skipLargeFileConfirm && file.size > 2 * 1024 * 1024) {
+        const okLarge = confirm("2MB가 넘는 파일입니다. 브라우저가 느려질 수 있습니다. 그래도 열까요?");
+
+        if (!okLarge) {
+            clearFileInput(side);
+            return false;
+        }
+    }
+
+    try {
+        const text = await readFileAsText(file);
+
+        if (side === "left") {
+            originalModel.setValue(text);
+            leftFileName = getSafeFileName(file.name, "left.txt");
+            showToast("왼쪽에 파일 열기 완료: " + file.name);
+        } else {
+            modifiedModel.setValue(text);
+            rightFileName = getSafeFileName(file.name, "right.txt");
+            showToast("오른쪽에 파일 열기 완료: " + file.name);
+        }
+
+        updateEmptyHint();
+        setTimeout(refreshDiffLayout, 0);
+        clearFileInput(side);
+        return true;
+    } catch (e) {
+        console.error("파일 읽기 실패:", e);
+        showToast("파일을 읽지 못했습니다.");
+        clearFileInput(side);
+        return false;
+    }
+}
+
+function openFilePicker(side) {
+    const input = side === "left"
+        ? document.getElementById("leftFileInput")
+        : document.getElementById("rightFileInput");
+
+    if (!input) return;
+
+    // 같은 파일을 다시 골라도 change 이벤트가 발생하게 초기화
+    input.value = "";
+    input.click();
+}
+
+function clearFileInput(side) {
+    const input = side === "left"
+        ? document.getElementById("leftFileInput")
+        : document.getElementById("rightFileInput");
+
+    if (input) {
+        input.value = "";
+    }
+}
+
+function makeDownloadName(originalName, prefix) {
+    const safe = getSafeFileName(originalName, prefix + ".txt");
+
+    // 확장자가 없어도 그냥 저장 가능하지만 알아보기 좋게 txt를 붙이고 싶으면 아래처럼 처리
+    if (safe.includes(".")) {
+        return safe;
+    }
+
+    return safe + ".txt";
+}
+
+function downloadTextFile(filename, text) {
+    const blob = new Blob([text], {
+        type: "text/plain;charset=utf-8"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download = filename;
+    a.style.display = "none";
+
+    document.body.appendChild(a);
+    a.click();
+
+    setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }, 100);
+}
+
+function downloadBothFiles() {
+    if (!originalModel || !modifiedModel) {
+        showToast("에디터 로딩 중입니다.");
+        return;
+    }
+
+    const leftText = originalModel.getValue();
+    const rightText = modifiedModel.getValue();
+
+    if (!leftText && !rightText) {
+        showToast("다운로드할 내용이 없습니다.");
+        return;
+    }
+
+    const leftDownloadName = makeDownloadName(leftFileName || "left.txt", "left");
+    const rightDownloadName = makeDownloadName(rightFileName || "right.txt", "right");
+
+    downloadTextFile(leftDownloadName, leftText);
+
+    // 일부 브라우저에서 연속 다운로드가 씹히는 걸 줄이려고 살짝 딜레이
+    setTimeout(() => {
+        downloadTextFile(rightDownloadName, rightText);
+    }, 150);
+
+    showToast("양쪽 파일 다운로드 시작");
+}
+
+function hasDraggedFiles(e) {
+    if (!e.dataTransfer) return false;
+
+    const types = Array.from(e.dataTransfer.types || []);
+    return types.includes("Files");
+}
+
+function getDropSideByMousePosition(e) {
+    const container = document.getElementById("container");
+    const rect = container.getBoundingClientRect();
+    const middle = rect.left + rect.width / 2;
+
+    return e.clientX < middle ? "left" : "right";
+}
+
+function setupFileDragAndDrop() {
+    const container = document.getElementById("container");
+
+    document.addEventListener("dragover", (e) => {
+        if (!hasDraggedFiles(e)) return;
+
+        e.preventDefault();
+
+        if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = "copy";
+        }
+
+        container.classList.add("drag-over");
+    });
+
+    document.addEventListener("dragleave", (e) => {
+        // 화면 밖으로 나갔을 때만 제거
+        if (
+            e.clientX <= 0 ||
+            e.clientY <= 0 ||
+            e.clientX >= window.innerWidth ||
+            e.clientY >= window.innerHeight
+        ) {
+            container.classList.remove("drag-over");
+        }
+    });
+
+    document.addEventListener("drop", async (e) => {
+        if (!hasDraggedFiles(e)) return;
+
+        e.preventDefault();
+        container.classList.remove("drag-over");
+
+        const files = Array.from(e.dataTransfer.files || []);
+
+        if (files.length === 0) {
+            showToast("드롭된 파일이 없습니다.");
+            return;
+        }
+
+        // 파일 2개 이상이면 첫 번째는 왼쪽, 두 번째는 오른쪽
+        if (files.length >= 2) {
+            const firstTwoFiles = files.slice(0, 2);
+
+            const leftHasText = originalModel && originalModel.getValue() !== "";
+            const rightHasText = modifiedModel && modifiedModel.getValue() !== "";
+
+            const largeFiles = firstTwoFiles.filter(file => file.size > 2 * 1024 * 1024);
+
+            if (leftHasText || rightHasText || largeFiles.length > 0) {
+                let message = "";
+
+                if (leftHasText || rightHasText) {
+                    message += "파일 2개를 왼쪽/오른쪽에 불러옵니다. 양쪽의 내용이 덮어씌워집니다.";
+                } else {
+                    message += "파일 2개를 왼쪽/오른쪽에 불러옵니다.";
+                }
+
+                if (largeFiles.length > 0) {
+                    message += "\n\n2MB가 넘는 파일이 포함되어 있습니다. 브라우저가 느려질 수 있습니다.";
+
+                    message += "\n\n대용량 파일:";
+                    message += "\n" + largeFiles
+                        .map(file => "- " + file.name + " (" + (file.size / 1024 / 1024).toFixed(2) + "MB)")
+                        .join("\n");
+                }
+
+                message += "\n\n그래도 열까요?";
+
+                const ok = confirm(message);
+
+                if (!ok) {
+                    showToast("파일 열기를 취소했습니다.");
+                    return;
+                }
+            }
+
+            const leftOk = await loadFileToSide(firstTwoFiles[0], "left", {
+                skipOverwriteConfirm: true,
+                skipLargeFileConfirm: true
+            });
+
+            const rightOk = await loadFileToSide(firstTwoFiles[1], "right", {
+                skipOverwriteConfirm: true,
+                skipLargeFileConfirm: true
+            });
+
+            if (leftOk && rightOk) {
+                showToast("파일 2개를 좌우에 열었습니다.");
+            } else if (leftOk || rightOk) {
+                showToast("일부 파일만 열었습니다.");
+            }
+
+            return;
+        }
+
+        const side = getDropSideByMousePosition(e);
+        await loadFileToSide(files[0], side);
+    });
+}
+
+    function escapeRegExp(text) {
+        return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    function makeFindRegex(findText) {
+        const caseSensitive = document.getElementById("mobileCaseCheck").checked;
+        const flags = caseSensitive ? "g" : "gi";
+        return new RegExp(escapeRegExp(findText), flags);
+    }
+    function countMobileMatches() {
+        const textarea = document.getElementById("mobileTextarea");
+        const findInput = document.getElementById("mobileFindInput");
+        const findText = findInput.value;
+        if (!findText) {
+            showToast("찾을 텍스트를 입력하세요.");
+            return;
+        }
+        const regex = makeFindRegex(findText);
+        const matches = textarea.value.match(regex);
+        const count = matches ? matches.length : 0;
+        showToast(count + "개 찾음");
+    }
+    function replaceAllInMobileTextarea() {
+        const textarea = document.getElementById("mobileTextarea");
+        const findInput = document.getElementById("mobileFindInput");
+        const replaceInput = document.getElementById("mobileReplaceInput");
+        const findText = findInput.value;
+        const replaceText = replaceInput.value;
+        if (!findText) {
+            showToast("찾을 텍스트를 입력하세요.");
+            return;
+        }
+        const regex = makeFindRegex(findText);
+        const oldValue = textarea.value;
+        const matches = oldValue.match(regex);
+        const count = matches ? matches.length : 0;
+
+        if (oldValue.length > 100000) {
+            const okLarge = confirm("텍스트가 매우 큽니다. 전체 변경 중 브라우저가 느려질 수 있습니다. 계속할까요?");
+            if (!okLarge) return;
+        }
+
+        if (count === 0) {
+            showToast("변경할 항목이 없습니다.");
+            return;
+        }
+        const ok = confirm(count + "개를 전부 변경할까요?");
+        if (!ok) return;
+        // replaceText 안에 $1, $& 같은 문자가 있어도 그대로 들어가게 함수형 replace 사용
+        textarea.value = oldValue.replace(regex, () => replaceText);
+        showToast(count + "개 변경됨. 적용하려면 '에디터에 적용'을 누르세요.");
+        textarea.focus();
+    }
+
+    function initEditor() {
+        const reloadBtn = document.getElementById("reloadBtn");
+        if (reloadBtn) {
+            reloadBtn.style.display = "none";
+        }
+        registerCustomThemes();
+
+        const backup = getBackupData();
+        const savedLang = storageGet(LANG_KEY) || "text/plain";
+
+        originalModel = monaco.editor.createModel(
+            backup && typeof backup.original === "string" ? backup.original : "",
+            savedLang
+        );
+
+        modifiedModel = monaco.editor.createModel(
+            backup && typeof backup.modified === "string" ? backup.modified : "",
+            savedLang
+        );
+
+        diffEditor = monaco.editor.createDiffEditor(document.getElementById("container"), {
+            theme: currentTheme === "light" ? "custom-light" : "custom-dark",
+            enableSplitViewResizing: true,
+            renderSideBySide: true,
+            renderSideBySideInlineBreakpoint: 0,
+            originalEditable: true,
+            automaticLayout: true,
+            minimap: { enabled: true },
+            wordWrap: currentWordWrap,
+            ignoreTrimWhitespace: false,
+            unicodeHighlight: {
+                ambiguousCharacters: false,
+                invisibleCharacters: false,
+                nonBasicASCII: false
+            },
+            quickSuggestions: {
+                other: false,
+                comments: false,
+                strings: false
+            },
+            suggestOnTriggerCharacters: false,
+            wordBasedSuggestions: "off",
+            snippetSuggestions: "none",
+            tabCompletion: "off",
+            acceptSuggestionOnEnter: "off",
+            inlineSuggest: {
+                enabled: false
+            }
+        });
+
+        diffEditor.setModel({
+            original: originalModel,
+            modified: modifiedModel
+        });
+
+        applyTheme(currentTheme);
+        updateEmptyHint();
+        applyWordWrap(currentWordWrap);
+
+        const langSelect = document.getElementById("languageSelect");
+        langSelect.value = savedLang;
+        langSelect.addEventListener("change", (e) => {
+            const newLang = e.target.value;
+            monaco.editor.setModelLanguage(originalModel, newLang);
+            monaco.editor.setModelLanguage(modifiedModel, newLang);
+            storageSet(LANG_KEY, newLang);
+            showToast("언어 변경: " + newLang);
+        });
+
+        originalModel.onDidChangeContent(() => {
+            scheduleAutoSave();
+            refreshDiffLayout();
+        });
+
+        modifiedModel.onDidChangeContent(() => {
+            scheduleAutoSave();
+            refreshDiffLayout();
+        });
+
+        document.getElementById("swapBtn").addEventListener("click", () => {
+            const l = originalModel.getValue();
+            const r = modifiedModel.getValue();
+
+            originalModel.setValue(r);
+            modifiedModel.setValue(l);
+
+            showToast("좌우 교체 완료");
+        });
+function goToDiffChange(direction) {
+    if (!diffEditor) return;
+    const changes = diffEditor.getLineChanges();
+
+    if (!changes || changes.length === 0) {
+        showToast("차이점이 없습니다.");
+        return;
+    }
+
+    const modifiedEditor = diffEditor.getModifiedEditor();
+    const originalEditor = diffEditor.getOriginalEditor();
+
+    const currentLine =
+        modifiedEditor.getPosition()?.lineNumber || 1;
+
+    function getTargetLine(change) {
+        return (
+            change.modifiedStartLineNumber ||
+            change.modifiedEndLineNumber ||
+            change.originalStartLineNumber ||
+            change.originalEndLineNumber ||
+            1
+        );
+    }
+
+    let targetChange = null;
+
+    if (direction === "next") {
+        targetChange =
+            changes.find(c => getTargetLine(c) > currentLine)
+            || changes[0];
+    } else {
+        for (let i = changes.length - 1; i >= 0; i--) {
+            if (getTargetLine(changes[i]) < currentLine) {
+                targetChange = changes[i];
+                break;
+            }
+        }
+
+        if (!targetChange) {
+            targetChange = changes[changes.length - 1];
+        }
+    }
+
+    const modifiedLine =
+        targetChange.modifiedStartLineNumber ||
+        targetChange.modifiedEndLineNumber;
+
+    const originalLine =
+        targetChange.originalStartLineNumber ||
+        targetChange.originalEndLineNumber;
+
+    if (modifiedLine) {
+        modifiedEditor.setPosition({
+            lineNumber: modifiedLine,
+            column: 1
+        });
+
+        modifiedEditor.revealLineInCenter(modifiedLine);
+        modifiedEditor.focus();
+    } else if (originalLine) {
+        originalEditor.setPosition({
+            lineNumber: originalLine,
+            column: 1
+        });
+
+        originalEditor.revealLineInCenter(originalLine);
+        originalEditor.focus();
+    }
+}
+
+document.getElementById("prevDiffBtn").addEventListener("click", () => {
+    goToDiffChange("previous");
+});
+
+document.getElementById("nextDiffBtn").addEventListener("click", () => {
+    goToDiffChange("next");
+});
+
+        document.getElementById("clearAllBtn").addEventListener("click", () => {
+            if (confirm("왼쪽과 오른쪽 내용을 전부 비우시겠습니까? 백업도 함께 비워집니다.")) {
+                // 1. 화면에 보이는 내용 지우기
+                originalModel.setValue("");
+                modifiedModel.setValue("");
+
+                // 2. 힌트 메시지 업데이트 및 새고
+                updateEmptyHint();
+                setTimeout(refreshDiffLayout, 0);
+
+                // 3. 파일 이름 초기화
+                leftFileName = "left.txt";
+                rightFileName = "right.txt";
+
+                // 4. 로컬 스토리지 초기화
+                localStorage.removeItem(STORAGE_KEY);
+
+                // 5. 상태 메시지 및 알림 띄우기
+                setStatus("내용 비움: 백업 삭제됨");
+                showToast("내용을 비웠습니다");
+            }
+        });
+
+        document.getElementById("mobileLeftBtn").addEventListener("click", () => {
+            openMobileModal("left");
+        });
+
+        document.getElementById("mobileRightBtn").addEventListener("click", () => {
+            openMobileModal("right");
+        });
+
+        document.getElementById("copyLeftBtn").addEventListener("click", () => {
+            copyText(originalModel.getValue(), "왼쪽 전체 복사 완료");
+        });
+
+        document.getElementById("copyRightBtn").addEventListener("click", () => {
+            copyText(modifiedModel.getValue(), "오른쪽 전체 복사 완료");
+        });
+
+        document.getElementById("saveBtn").addEventListener("click", () => {
+            saveBackup(false);
+        });
+
+        document.getElementById("restoreBtn").addEventListener("click", restoreBackup);
+
+        // 모바일에서는 beforeunload만 믿으면 안 됨. visibilitychange와 pagehide를 메인 저장 포인트로 사용
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "hidden") {
+                safeSave(false);
+            }
+        });
+
+        window.addEventListener("pagehide", () => {
+            safeSave(true);
+        });
+
+        window.addEventListener("beforeunload", () => {
+            safeSave(true);
+        });
+
+        window.addEventListener("pageshow", () => {
+            setTimeout(() => {
+                try {
+                    if (diffEditor && diffEditor.layout) {
+                        diffEditor.layout();
+                    }
+                } catch (e) {
+                    console.warn("layout 재계산 실패:", e);
+                }
+            }, 100);
+        });
+
+        window.addEventListener("keydown", function(e) {
+            const ctrlOrMeta = e.ctrlKey || e.metaKey;
+
+            if (ctrlOrMeta && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                saveBackup(false);
+            }
+        });
+
+        if (backup && (backup.original || backup.modified)) {
+            const savedDate = backup.savedAt ? new Date(backup.savedAt).toLocaleString() : "알 수 없음";
+            setStatus("백업 불러옴: " + savedDate);
+            showToast("이전 내용 자동 복원됨");
+        } else {
+            setStatus("");
+        }
+    }
+
+    applyTheme(currentTheme);
+    setStatus("에디터 로딩 중...");
+
+    let loaderResolved = false;
+
+    const loaderFailTimer = setTimeout(() => {
+        if (!loaderResolved) {
+            setStatus("에디터 로딩 실패");
+            showToast("에디터 로딩 실패. 인터넷/CDN 연결을 확인하세요.");
+            document.getElementById("reloadBtn").style.display = "inline-block";
+        }
+    }, 5000);
+
+    if (window.require) {
+        require.config({
+            paths: {
+                vs: "https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs"
+            }
+        });
+
+        const monacoLoadTimer = setTimeout(() => {
+            if (!window.monaco) {
+                setStatus("에디터 로딩 실패");
+                showToast("에디터 로딩 실패. 인터넷/CDN을 확인하세요.");
+                document.getElementById("reloadBtn").style.display = "inline-block";
+            }
+        }, 6000);
+
+require(
+    ["vs/editor/editor.main"],
+    function () {
+        loaderResolved = true;
+
+        clearTimeout(loaderFailTimer);
+        clearTimeout(monacoLoadTimer);
+
+        initEditor();
+    },
+    function (err) {
+        loaderResolved = true;
+
+        clearTimeout(loaderFailTimer);
+        clearTimeout(monacoLoadTimer);
+
+        console.error("Monaco 로딩 실패:", err);
+        setStatus("에디터 로딩 실패");
+        showToast("에디터 로딩 실패. 새로고침하거나 인터넷/CDN 연결을 확인하세요.");
+        document.getElementById("reloadBtn").style.display = "inline-block";
+    }
+);
+
+    } else {
+        loaderResolved = true;
+        clearTimeout(loaderFailTimer);
+
+        setStatus("에디터 로더 실패");
+        showToast("Monaco 로더(require.js)를 불러오지 못했습니다.");
+        document.getElementById("reloadBtn").style.display = "inline-block";
+    }
+document.getElementById("mobileCountBtn").addEventListener("click", countMobileMatches);
+document.getElementById("mobileReplaceAllBtn").addEventListener("click", replaceAllInMobileTextarea);
+
+document.getElementById("reloadBtn").addEventListener("click", () => location.reload());
+document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+document.getElementById("wordWrapBtn").addEventListener("click", toggleWordWrap);
+
+document.getElementById("openLeftFileBtn").addEventListener("click", () => {
+    openFilePicker("left");
+});
+
+document.getElementById("openRightFileBtn").addEventListener("click", () => {
+    openFilePicker("right");
+});
+
+document.getElementById("leftFileInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    loadFileToSide(file, "left");
+});
+
+document.getElementById("rightFileInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    loadFileToSide(file, "right");
+});
+
+document.getElementById("downloadBothBtn").addEventListener("click", downloadBothFiles);
+
+setupFileDragAndDrop();
+</script>
+</body>
+</html>
